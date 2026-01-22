@@ -71,9 +71,13 @@ struct vma {
 // A (should-be-balanced) binary search tree is used 
 // as the underlying data structure.
 // why use a tree?
-// 1. Tree performs better in scenarios that require concurrent access.
-// if an array/linked list is used, the whole table must be locked. 
-// 2. Add/remove operations perform better on binary search trees (The time complexity for read/write operations is O(log(n))).
+// 1. Tree performs better in scenarios that require 
+// concurrent access.
+// if an array/linked list is used, the whole table
+// must be locked. 
+// 2. Add/remove operations perform better on binary
+// search trees (The time complexity for read/write
+// operations is O(log(n))).
 struct vma_tbl {
 	// the entries are sorted, (startvaddr, size) is used as the sort key.
 	struct vma *vma_root;
@@ -84,9 +88,11 @@ struct vma_tbl {
 struct vma_tbl *vma_tbl_alloc();
 void vma_tbl_dealloc(struct vma_tbl*);
 
-// look up the mmap region covering the given virtual address.
-// used in the trap-handling logic triggered when a process tries to access
-// a mmap-ed memory region.
+// look up the mmap region covering the given 
+// virtual address.
+// used in the trap-handling logic triggered 
+// when a process tries to access a mmap-ed
+//  memory region.
 struct vma *vma_tbl_lookup(mmap_tbl *tbl, uint64 vaddr);
 
 // Add a new entry to the mmap table.
@@ -94,7 +100,8 @@ struct vma *vma_tbl_lookup(mmap_tbl *tbl, uint64 vaddr);
 int vma_tbl_mmap(mmap_tbl *tbl, uint64 vaddr, uint64 len, int fd, int foff, int mmap_flags, int mmap_prot);
 
 // used in munmap
-// edge case: partial ummap, e.g., unmap a 4-KiB region in a 16 kiB mmap region.
+// edge case: partial ummap, e.g., unmap a
+// 4-KiB region in a 16 kiB mmap region.
 int vma_tbl_munmap(mmap_tbl *tbl, uint64 vaddr, uint64 size);
 
 ...
@@ -106,9 +113,10 @@ struct proc {
 ```
 ### File-system page cache
 ```c
+// A simple mechanism to track referrers, which refer to a page.
 struct fs_pgcache_referrer {
-	int pid; // process id
-	int pgaddr; // address of the mmap-ed page in the process' vm space
+	uint pid; // process id
+	uint vpgaddr; // address of the mmap-ed page in the process' vm space
 	struct fs_pgcache_referrer *next;
 };
 
@@ -125,10 +133,26 @@ struct fs_pgcache_ent {
 
 struct fs_pgcache {
 	struct fs_pagecache_ent entries[PGCACHE_MAXSIZE];
-	uint size; 
+	uint size; // number of entries
 };
 
 // page cache interface
-void pgcache_init();
 
+// initialize the page cache.
+void fs_pgcache_init(struct fs_pgcache*); 
+
+// fs_pgcache_ld_fpage: load the PGSIZE bytes page
+// locating at 'foffset' in the file identified by
+// inum to the page cache.
+// return:
+// uint64 *ret_phypg_addr* the physical address of
+// the in-mem page frame in the page cache
+// 0 if success, a negative integer if failure
+void *fs_pgcache_ld_fpage(struct fs_pgcache*, int pid, uint64 vpgaddr, int inum, int foffset, uint64 *ret_phypg_addr);
+
+// fs_pgcache_get_avail_ent: allocate an available
+// entry in the cache. If the cache is full, evict
+// an existing entry to reserve place for the new
+// one.
+static struct fs_pgcache_ent *fs_pgcache_alloc_ent(struct fs_pgcache*);
 ```
